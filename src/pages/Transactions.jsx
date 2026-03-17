@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useFinance } from '../context/FinanceContext';
-import { HiOutlineSearch, HiOutlinePencil, HiOutlineTrash, HiOutlineFilter, HiOutlinePlusCircle } from 'react-icons/hi';
+import { HiOutlineSearch, HiOutlinePencil, HiOutlineTrash, HiOutlineFilter, HiOutlinePlusCircle, HiOutlineCalendar } from 'react-icons/hi';
 import AddTransactionModal from '../components/dashboard/AddTransactionModal';
 
 const Transactions = () => {
@@ -8,6 +8,8 @@ const Transactions = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [transactionToEdit, setTransactionToEdit] = useState(null);
@@ -30,9 +32,19 @@ const Transactions = () => {
         t.category.toLowerCase().includes(query) ||
         (t.notes && t.notes.toLowerCase().includes(query));
       const matchesCategory = filterCategory === 'All' || t.category === filterCategory;
-      return matchesSearch && matchesCategory;
+      
+      // Date range filter
+      let matchesDate = true;
+      if (dateFrom) {
+        matchesDate = matchesDate && t.date >= dateFrom;
+      }
+      if (dateTo) {
+        matchesDate = matchesDate && t.date <= dateTo;
+      }
+      
+      return matchesSearch && matchesCategory && matchesDate;
     });
-  }, [transactions, debouncedSearch, filterCategory]);
+  }, [transactions, debouncedSearch, filterCategory, dateFrom, dateTo]);
 
   const handleEdit = (t) => {
     setTransactionToEdit(t);
@@ -43,6 +55,15 @@ const Transactions = () => {
     setTransactionToEdit(null);
     setIsModalOpen(true);
   };
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setFilterCategory('All');
+    setDateFrom('');
+    setDateTo('');
+  };
+
+  const hasActiveFilters = searchTerm || filterCategory !== 'All' || dateFrom || dateTo;
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
@@ -65,7 +86,8 @@ const Transactions = () => {
       </div>
 
       <div className="glass-card p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
+        {/* Search + Category Filter */}
+        <div className="flex flex-col sm:flex-row gap-3 mb-4">
           <div className="relative flex-1">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <HiOutlineSearch className="w-5 h-5 text-gray-400" />
@@ -99,6 +121,43 @@ const Transactions = () => {
             </select>
           </div>
         </div>
+
+        {/* Date Range Filter */}
+        <div className="flex flex-col sm:flex-row gap-3 mb-6 items-center">
+          <div className="flex items-center gap-2 flex-1 w-full sm:w-auto">
+            <HiOutlineCalendar className="w-5 h-5 text-gray-400 shrink-0" />
+            <input 
+              type="date" 
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="flex-1 px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400 transition-all"
+              placeholder="From"
+            />
+            <span className="text-gray-400 text-sm font-medium">to</span>
+            <input 
+              type="date" 
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="flex-1 px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400 transition-all"
+              placeholder="To"
+            />
+          </div>
+          {hasActiveFilters && (
+            <button 
+              onClick={clearFilters}
+              className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors whitespace-nowrap"
+            >
+              Clear all filters
+            </button>
+          )}
+        </div>
+
+        {/* Results count */}
+        {hasActiveFilters && filteredTransactions.length !== transactions.length && (
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-4">
+            Showing {filteredTransactions.length} of {transactions.length} transactions
+          </p>
+        )}
 
         <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-slate-700">
           <table className="w-full text-left text-sm whitespace-nowrap">
